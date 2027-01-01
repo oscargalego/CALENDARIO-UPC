@@ -258,6 +258,15 @@ body{font-family:'Open Sans',system-ui,sans-serif;background:var(--bg);color:var
 .clch.fx{opacity:.5}
 .clch .cdel{cursor:pointer;color:var(--tx3);font-size:14px}
 .pyl{display:flex;align-items:flex-start;gap:7px;padding:6px 8px;font-size:11px;color:var(--tx2);line-height:1.4}
+/* catàleg */
+.catq{width:100%;height:36px;border:1px solid var(--bd2);border-radius:var(--rsm);padding:0 10px;font-size:12px;color:var(--tx);background:var(--sur);font-family:inherit;outline:none;margin-bottom:8px}
+.catr{display:flex;align-items:flex-start;gap:10px;padding:9px 12px;background:var(--sur);border:1px solid var(--bd);border-radius:var(--rsm);margin-bottom:5px}
+.catr .ct{flex:1;min-width:0}
+.catr .cn{font-size:12px;font-weight:700;color:var(--tx)}
+.catr .cs{font-size:11px;color:var(--tx2);line-height:1.5;margin-top:2px}
+.catr .cs a{color:var(--upc);font-weight:700}
+.catr .btn{height:30px;padding:0 10px;font-size:11px}
+.catr .ok{font-size:11px;font-weight:700;color:var(--upc);padding-top:7px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -353,6 +362,12 @@ body{font-family:'Open Sans',system-ui,sans-serif;background:var(--bg);color:var
       <div class="arow"><input type="date" id="cl-from"/><input type="date" id="cl-to"/><button class="btn" id="cl-add">Afegir</button></div>
       <div id="cl-list"></div>
     </div>
+    <div class="sl" style="margin-top:6px">Catàleg de permisos (PTGAS laboral)</div>
+    <div class="ant" id="cat-cfg">
+      <p class="ahint">Permisos per dies del Portal Personal UPC. Afegeix els que facis servir i apareixeran com un permís més al calendari. Font: «Permisos per dies (Quadre resum)», darrera actualització 13/01/2026. Comprova'l cada any.</p>
+      <input type="search" class="catq" id="cat-q" placeholder="Cerca un permís (p. ex. dol, matrimoni, metge)…"/>
+      <div id="cat-list"></div>
+    </div>
     <div class="sl" style="margin-top:6px">Nou permís personalitzat</div>
     <div class="np">
       <input type="text" id="np-name" maxlength="40" placeholder="Nom (p. ex. Cures familiars)"/>
@@ -408,6 +423,26 @@ body{font-family:'Open Sans',system-ui,sans-serif;background:var(--bg);color:var
 <script>
 const SK='cal_upc_v1';
 const VA_T=[15,20,25,30];
+const CAT=[
+ {key:'ajuda_morir',name:'Acompanyament en la prestació d\'ajuda per morir',kind:'event',max:1,unit:'naturals',per:'El dia en què es fa la prestació',docs:'Documentació que acrediti que ets la persona designada i la data exacta',auth:'Centralitzada'},
+ {key:'campanya',name:'Candidatura campanya electoral',kind:'free',per:'Sense límit de temps establert',docs:'Document acreditatiu',auth:'Centralitzada'},
+ {key:'curs_sdp',name:'Curs de formació de treball (SDP)',kind:'free',per:'La durada del curs',docs:'No és obligatori adjuntar documentació',auth:'Descentralitzada'},
+ {key:'dol_1',name:'Dol: familiar de 1r grau de consanguinitat',kind:'event',max:10,unit:'hàbils',per:'10 dies hàbils',docs:'No és obligatori adjuntar documentació',auth:'Descentralitzada'},
+ {key:'dol_2',name:'Dol: familiar de 1r grau d\'afinitat o 2n de consanguinitat/afinitat',kind:'event',max:3,ext:5,unit:'hàbils',per:'3 dies laborables (5 si el succés és en una altra localitat)',docs:'No és obligatori adjuntar documentació',auth:'Descentralitzada'},
+ {key:'inexcusable',name:'Deure inexcusable de compliment',kind:'free',per:'El temps indispensable',docs:'Document oficial acreditatiu (p. ex. una citació judicial)',auth:'Centralitzada'},
+ {key:'donacio',name:'Donació d\'òrgans o teixits (actes preparatoris)',kind:'free',per:'El temps necessari',docs:'Comprovant d\'assistència amb hora d\'entrada i sortida',auth:'Centralitzada'},
+ {key:'examens',name:'Exàmens finals en centres oficials',kind:'free',per:'El dia de l\'examen',docs:'Certificat d\'assistència amb la data',auth:'Centralitzada'},
+ {key:'indisposicio',name:'Indisposició',kind:'bal',total:8,runMax:3,unit:'hàbils',per:'Màxim 3 dies consecutius i 8 dies per any',docs:'No és obligatori adjuntar documentació',auth:'Descentralitzada'},
+ {key:'quirurgica',name:'Intervenció quirúrgica sense hospitalització (familiar fins 2n grau o convivent)',kind:'event',max:5,unit:'hàbils',per:'5 dies',docs:'Documentació acreditativa',auth:'Centralitzada'},
+ {key:'malaltia_greu',name:'Malaltia greu, accident o hospitalització (familiar fins 2n grau o convivent)',kind:'event',max:5,unit:'hàbils',per:'5 dies',docs:'Documentació acreditativa',auth:'Centralitzada'},
+ {key:'matrimoni_fam',name:'Matrimoni d\'un familiar fins a 2n grau',kind:'event',max:1,ext:2,unit:'naturals',per:'1 dia, el de la celebració (2 si és fora de Catalunya)',docs:'Llibres de família que acreditin el parentiu',auth:'Descentralitzada'},
+ {key:'matrimoni',name:'Matrimoni o parella de fet',kind:'event',max:15,unit:'naturals',per:'15 dies naturals dins dels 12 mesos següents al fet causant',docs:'Llibre de família i certificat de matrimoni, o certificat d\'inscripció de parella de fet',auth:'Centralitzada'},
+ {key:'oposicions',name:'Concursos i oposicions convocades per la UPC',kind:'free',per:'El dia de les proves',docs:'No és obligatori adjuntar documentació',auth:'Descentralitzada'},
+ {key:'trasllat',name:'Trasllat de domicili',kind:'event',max:1,ext:4,unit:'hàbils',per:'1 dia sense canvi de municipi, 4 dies amb canvi de municipi',docs:'Certificat d\'empadronament, escriptura o justificació del canvi',auth:'Descentralitzada'},
+ {key:'visita_treball',name:'Visita de treball',kind:'free',per:'El dia o dies necessaris',docs:'Comunicació de desplaçament per motius de treball',auth:'Descentralitzada'},
+ {key:'visita_metge',name:'Visita al metge',kind:'event',max:1,unit:'hàbils',per:'1 dia',docs:'Comprovant d\'assistència amb el dia i la durada',auth:'Descentralitzada'}
+];
+function catOf(p){return p&&p.cat?CAT.find(c=>c.key===p.cat)||null:null;}
 const DEF_CL=['2027-01-04','2027-01-05','2027-12-27','2027-12-28','2027-12-29','2027-12-30','2027-12-31'];
 const DP=[
   {id:'vac',name:'Vacances',total:22,unidad:'día',color:'#007BC4'},
@@ -553,6 +588,12 @@ function rCards(){
   const tw=[];
   S.permisos.forEach(p=>{
     const cs=+(c[p.id]||0).toFixed(4),rs=+Math.max(0,p.total-cs).toFixed(4);
+    const ci=catOf(p);
+    if(ci&&ci.kind!=='bal'){
+      h+='<div class="pc" style="--cc:'+p.color+'" data-id="'+p.id+'"><div class="ph"><span class="pdot" style="background:'+p.color+'"></span><span class="pnm">'+esc(p.name)+'</span></div>'
+        +'<div class="pn"><span class="pr"><span class="pv">'+cs+'</span> <s>d</s></span><span class="pu">'+(ci.kind==='event'?'màx '+(ci.ext||ci.max)+' per cas':'sense límit')+'</span></div></div>';
+      prevVals[p.id]=cs;prevPct[p.id]=0;return;
+    }
     const pct=p.total>0?Math.min(100,Math.round(cs/p.total*100)):0;
     const isHr=isHora(p.id);
     const rsDisp=isHr?hDisp(rs):rs;
@@ -700,7 +741,20 @@ function renderMain(k){
     o.addEventListener('click',function(){
       const pid=this.dataset.pid,isHr=this.dataset.hora==='1';
       if(isHr)renderHours(k,pid,!!(document.getElementById('pyc')&&document.getElementById('pyc').checked));
-      else{const pc=document.getElementById('pyc');S.marcados[k]=(pc&&pc.checked&&(pid==='ap'||pid==='hap'))?{pid:pid,py:1}:pid;popKey=k;persist();closeModal();rAll();if(activeDpId)renderDetailPanel(activeDpId);}
+      else{
+        const pc=document.getElementById('pyc');
+        const val=(pc&&pc.checked&&(pid==='ap'||pid==='hap'))?{pid:pid,py:1}:pid;
+        const go=()=>{S.marcados[k]=val;popKey=k;persist();closeModal();rAll();if(activeDpId)renderDetailPanel(activeDpId);};
+        const w=limWarn(k,pid);
+        if(!w){go();return;}
+        modal.innerHTML='<div class="mkt" style="color:'+(w.hard?'#dc2626':'#E67E22')+'">'+(w.hard?'Passes del límit':'Comprova el supòsit')+'</div>'
+          +'<div class="mtxt">'+(w.hard
+            ?'Això seria el dia <b>'+w.n+'</b> seguit de «'+esc(w.name)+'». El màxim és <b>'+w.lim+'</b>.'
+            :'Això seria el dia <b>'+w.n+'</b> seguit de «'+esc(w.name)+'». Només és vàlid en el supòsit ampliat (fins a '+w.ext+'): '+esc(w.per)+'.')+'</div>'
+          +'<div class="mbtns"><button class="btn" id="lw-no">Cancel·lar</button><button class="btn btnp" id="lw-yes">Marcar igualment</button></div>';
+        document.getElementById('lw-no').onclick=closeModal;
+        document.getElementById('lw-yes').onclick=go;
+      }
     });
   });
   const cl=modal.querySelector('#mkc');
@@ -818,7 +872,7 @@ function rCfg(){
     const l=p.unidad==='hora'?'Hores totals':'Dies totals';
     h+='<div class="cr" style="--rc:'+p.color+'"><span class="cdot" style="background:'+p.color+'"></span><span class="cnm">'+esc(p.name)+(p.custom?'<span class="ctag">personalitzat</span>':'')+'</span>'
       +'<button type="button" class="cbtn" style="background:'+p.color+'" data-i="'+i+'" aria-label="Triar color" title="Triar color"></button>'
-      +'<div class="cfi"><label>'+l+'</label><input type="number" class="ctot" min="0" max="999" step="any" value="'+p.total+'" data-i="'+i+'"/></div>'
+      +((catOf(p)&&catOf(p).kind!=='bal')?'<div class="cfi"><label>Sense saldo anual</label></div>':'<div class="cfi"><label>'+l+'</label><input type="number" class="ctot" min="0" max="999" step="any" value="'+p.total+'" data-i="'+i+'"/></div>')
       +(p.custom?'<span class="cdel" data-i="'+i+'" title="Eliminar permís">×</span>':'')
       +'<div class="cwarn" data-i="'+i+'"></div>'
       +antHint(p,i)+'</div>';
@@ -897,7 +951,7 @@ function rRes(){
   if(tp)clDays(S.year).forEach(k=>{if(!S.marcados[k]&&effMark(k).pid==='tanc')ent.push({k,p:tp,hr:false,amt:1});});
   ent.sort((a,b)=>a.k.localeCompare(b.k));
   const acc={};
-  ent.forEach(e=>{if(e.py){e.rest=null;return;}acc[e.p.id]=+((acc[e.p.id]||0)+e.amt).toFixed(4);e.rest=+Math.max(0,e.p.total-acc[e.p.id]).toFixed(4);});
+  ent.forEach(e=>{if(e.py||(catOf(e.p)&&catOf(e.p).kind!=='bal')){e.rest=null;return;}acc[e.p.id]=+((acc[e.p.id]||0)+e.amt).toFixed(4);e.rest=+Math.max(0,e.p.total-acc[e.p.id]).toFixed(4);});
   if(resFilter&&!S.permisos.some(p=>p.id===resFilter))resFilter=null;
   let list=ent.filter(e=>!resFilter||e.p.id===resFilter);
   if(resDesc)list.reverse();
@@ -915,7 +969,7 @@ function rRes(){
     h+='<div class="rrow" data-k="'+e.k+'"><span class="rd">'+DN[(dw+6)%7]+' '+(+pt[2])+'/'+(m+1)+'</span>'
       +'<span class="rt"><i style="background:'+e.p.color+'"></i><span class="n">'+esc(e.p.name)+'</span></span>'
       +'<span class="rq" style="color:'+e.p.color+'">'+(e.hr?hDisp(e.amt):'1 dia')+'</span>'
-      +'<span class="rr">'+(e.rest===null?'any ant.':(e.hr?hDisp(e.rest):e.rest+' d'))+'</span></div>';
+      +'<span class="rr">'+(e.rest===null?(e.py?'any ant.':'—'):(e.hr?hDisp(e.rest):e.rest+' d'))+'</span></div>';
   });
   document.getElementById('res').innerHTML=h||'<div class="dp-empty">No hi ha registres per a aquest filtre i any.</div>';
 }
@@ -1265,6 +1319,58 @@ function rulesHTML(){
    +'<p><b>Dies addicionals de vacances per antiguitat:</b> entre 15 i 19 anys de serveis, 1 dia laboral; entre 20 i 24, 2 dies; entre 25 i 29, 3 dies; 30 o més, 4 dies. Es fan efectius a partir de l\'any natural següent al compliment i es poden gaudir fins el 31 de desembre de l\'any en curs.</p>'
    +'<p>L\'app calcula els totals amb aquesta normativa: comprova\'ls amb la teva unitat si hi ha dubtes.</p>';
 }
+function prevDayKey(k,ci){
+  const p=k.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]);
+  const fm=ci.unit==='hàbils'?fmap(+p[0],S.fc,S.fr):null;
+  do{d.setDate(d.getDate()-1);}while(fm&&(d.getDay()===0||d.getDay()===6||fm[toISO(d)]));
+  return toISO(d);
+}
+function limWarn(k,pid){
+  const p=S.permisos.find(x=>x.id===pid),ci=catOf(p);if(!ci)return null;
+  const lim=ci.runMax||ci.ext||ci.max;if(!lim)return null;
+  const yr=k.slice(0,4);
+  const keys=Object.entries(S.marcados).filter(([kk,v])=>kk.startsWith(yr+'-')&&kk!==k&&(typeof v==='object'?v.pid:v)===pid).map(x=>x[0]);
+  keys.push(k);keys.sort();
+  const set=new Set(keys);
+  let n=1,a=k;
+  while(set.has(prevDayKey(a,ci))){a=prevDayKey(a,ci);n++;}
+  // avanzar: buscar el siguiente marcado que encadene con k
+  let changed=true,cur=k;
+  while(changed){changed=false;const nx=keys.find(x=>x>cur&&prevDayKey(x,ci)===cur);if(nx){cur=nx;n++;changed=true;}}
+  if(n>lim)return{n:n,lim:lim,hard:true,name:p.name,per:ci.per};
+  if(ci.ext&&!ci.runMax&&n>ci.max)return{n:n,lim:ci.max,ext:ci.ext,hard:false,name:p.name,per:ci.per};
+  return null;
+}
+function limBanner(){
+  let out='';
+  S.permisos.forEach(p=>{
+    const ci=catOf(p);if(!ci)return;
+    const lim=ci.runMax||ci.ext||ci.max,soft=ci.runMax?null:(ci.ext?ci.max:null);
+    if(!lim)return;
+    const keys=Object.entries(S.marcados).filter(([k,v])=>k.startsWith(S.year+'-')&&(typeof v==='object'?v.pid:v)===p.id).map(x=>x[0]).sort();
+    const runs=[];let prev=null;
+    keys.forEach(k=>{if(prev&&prevDayKey(k,ci)===prev)runs[runs.length-1].len++;else runs.push({from:k,len:1});prev=k;});
+    runs.forEach(r=>{
+      if(r.len>lim)out+='<div class="abn warn"><span class="bt">«'+esc(p.name)+'»: has marcat '+r.len+' dies seguits des del '+fD(pD(r.from))+' i el màxim és '+lim+'.</span></div>';
+      else if(soft&&r.len>soft)out+='<div class="abn"><span class="bt">«'+esc(p.name)+'»: '+r.len+' dies seguits des del '+fD(pD(r.from))+'. Només és vàlid en el supòsit ampliat ('+esc(ci.per)+').</span></div>';
+    });
+  });
+  return out;
+}
+function rCat(){
+  const q=(document.getElementById('cat-q').value||'').toLowerCase().trim();
+  const have=new Set(S.permisos.map(p=>p.cat).filter(Boolean));
+  const list=CAT.filter(c=>!q||c.name.toLowerCase().includes(q)||c.per.toLowerCase().includes(q));
+  document.getElementById('cat-list').innerHTML=list.map(c=>'<div class="catr"><div class="ct"><div class="cn">'+esc(c.name)+'</div><div class="cs">'+esc(c.per)+'<br>Documentació: '+esc(c.docs)+'<br>'+esc(c.auth)+' · <a href="https://tempus.upc.edu/RLG/permisDies/list" target="_blank" rel="noopener">Tempus</a></div></div>'+(have.has(c.key)?'<span class="ok">✓ Afegit</span>':'<button class="btn" data-key="'+c.key+'">Afegir</button>')+'</div>').join('')||'<p class="ahint">Cap permís coincideix amb la cerca.</p>';
+  document.querySelectorAll('#cat-list .btn').forEach(b=>b.addEventListener('click',()=>addCat(b.dataset.key)));
+}
+function addCat(key){
+  const c=CAT.find(x=>x.key===key);if(!c||S.permisos.some(p=>p.cat===key))return;
+  const col=PAL.find(x=>!takenBy(x,null))||'#95A5A6';
+  S.permisos.push({id:'cat_'+key,name:c.name,total:c.kind==='bal'?c.total:(c.kind==='event'?c.max:0),unidad:'día',color:col,custom:true,cat:key});
+  saveYearCfg();persist();rAll();
+}
+document.getElementById('cat-q').addEventListener('input',rCat);
 function pendBanner(){
   const pend=clDays(S.year).filter(k=>effMark(k).pend);
   if(!pend.length)return'';
@@ -1294,7 +1400,7 @@ function rAnt(){
   const A=S.ant;
   // banners
   const bb=document.getElementById('antb');
-  bb.innerHTML=pendBanner()+antEvents().map(e=>'<div class="abn'+(e.warn?' warn':'')+'"><span class="bt">'+e.txt+'</span><span class="bx" data-id="'+esc(e.id)+'" title="Tancar">×</span></div>').join('');
+  bb.innerHTML=pendBanner()+limBanner()+antEvents().map(e=>'<div class="abn'+(e.warn?' warn':'')+'"><span class="bt">'+e.txt+'</span><span class="bx" data-id="'+esc(e.id)+'" title="Tancar">×</span></div>').join('');
   bb.querySelectorAll('.bx').forEach(x=>x.addEventListener('click',()=>{setDis(x.dataset.id);rAnt();}));
   // targeta al Resum
   const card=document.getElementById('antcard');
@@ -1340,7 +1446,7 @@ document.getElementById('ant-add').addEventListener('click',()=>{
 
 function rAll(){
   document.getElementById('yl').textContent=S.year;
-  rLeg();rCards();rCal();rRes();rFest();rCfg();rNotes();rTheme();rAnim();renderNpSw();rSync();rAnt();rDlab();rCl();
+  rLeg();rCards();rCal();rRes();rFest();rCfg();rNotes();rTheme();rAnim();renderNpSw();rSync();rAnt();rDlab();rCl();rCat();
 }
 rAll();
 </script>
