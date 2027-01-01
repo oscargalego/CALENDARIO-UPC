@@ -741,7 +741,20 @@ function renderMain(k){
     o.addEventListener('click',function(){
       const pid=this.dataset.pid,isHr=this.dataset.hora==='1';
       if(isHr)renderHours(k,pid,!!(document.getElementById('pyc')&&document.getElementById('pyc').checked));
-      else{const pc=document.getElementById('pyc');S.marcados[k]=(pc&&pc.checked&&(pid==='ap'||pid==='hap'))?{pid:pid,py:1}:pid;popKey=k;persist();closeModal();rAll();if(activeDpId)renderDetailPanel(activeDpId);}
+      else{
+        const pc=document.getElementById('pyc');
+        const val=(pc&&pc.checked&&(pid==='ap'||pid==='hap'))?{pid:pid,py:1}:pid;
+        const go=()=>{S.marcados[k]=val;popKey=k;persist();closeModal();rAll();if(activeDpId)renderDetailPanel(activeDpId);};
+        const w=limWarn(k,pid);
+        if(!w){go();return;}
+        modal.innerHTML='<div class="mkt" style="color:'+(w.hard?'#dc2626':'#E67E22')+'">'+(w.hard?'Passes del límit':'Comprova el supòsit')+'</div>'
+          +'<div class="mtxt">'+(w.hard
+            ?'Això seria el dia <b>'+w.n+'</b> seguit de «'+esc(w.name)+'». El màxim és <b>'+w.lim+'</b>.'
+            :'Això seria el dia <b>'+w.n+'</b> seguit de «'+esc(w.name)+'». Només és vàlid en el supòsit ampliat (fins a '+w.ext+'): '+esc(w.per)+'.')+'</div>'
+          +'<div class="mbtns"><button class="btn" id="lw-no">Cancel·lar</button><button class="btn btnp" id="lw-yes">Marcar igualment</button></div>';
+        document.getElementById('lw-no').onclick=closeModal;
+        document.getElementById('lw-yes').onclick=go;
+      }
     });
   });
   const cl=modal.querySelector('#mkc');
@@ -1311,6 +1324,22 @@ function prevDayKey(k,ci){
   const fm=ci.unit==='hàbils'?fmap(+p[0],S.fc,S.fr):null;
   do{d.setDate(d.getDate()-1);}while(fm&&(d.getDay()===0||d.getDay()===6||fm[toISO(d)]));
   return toISO(d);
+}
+function limWarn(k,pid){
+  const p=S.permisos.find(x=>x.id===pid),ci=catOf(p);if(!ci)return null;
+  const lim=ci.runMax||ci.ext||ci.max;if(!lim)return null;
+  const yr=k.slice(0,4);
+  const keys=Object.entries(S.marcados).filter(([kk,v])=>kk.startsWith(yr+'-')&&kk!==k&&(typeof v==='object'?v.pid:v)===pid).map(x=>x[0]);
+  keys.push(k);keys.sort();
+  const set=new Set(keys);
+  let n=1,a=k;
+  while(set.has(prevDayKey(a,ci))){a=prevDayKey(a,ci);n++;}
+  // avanzar: buscar el siguiente marcado que encadene con k
+  let changed=true,cur=k;
+  while(changed){changed=false;const nx=keys.find(x=>x>cur&&prevDayKey(x,ci)===cur);if(nx){cur=nx;n++;changed=true;}}
+  if(n>lim)return{n:n,lim:lim,hard:true,name:p.name,per:ci.per};
+  if(ci.ext&&!ci.runMax&&n>ci.max)return{n:n,lim:ci.max,ext:ci.ext,hard:false,name:p.name,per:ci.per};
+  return null;
 }
 function limBanner(){
   let out='';
